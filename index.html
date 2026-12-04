@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>مراقب الإشارات</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#0b1220;color:#eef4fc;font-family:Arial,sans-serif}
+main{max-width:600px;margin:auto}
+h2{text-align:center;color:#35d6a0}
+.card{background:#172438;border:1px solid #30415a;border-radius:14px;padding:15px;margin:14px 0}
+.notice{color:#ffe29b;background:#352c1a;padding:12px;border-radius:10px;line-height:1.7;font-size:13px}
+label{display:block;margin:12px 0 7px;color:#bdcce0}
+select,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #40536c;background:#0b1728;color:white;font-size:15px}
+textarea{height:180px;direction:ltr;text-align:left}
+button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#27c58a;color:#062318;font-size:16px;font-weight:bold}
+.secondary{background:#30445e;color:white}
+#result{display:none}
+.signal{font-size:25px;font-weight:bold;text-align:center;margin:18px}
+.wait{color:#ffd36b}.call{color:#27c58a}.put{color:#ff7180}
+li{line-height:1.9}
+small{color:#aabbd0;line-height:1.8}
+</style>
+</head>
+<body>
+<main>
+<h2>📈 مراقب الإشارات</h2>
+<div class="notice">
+تنبيه: هذه نسخة تجريبية تعليمية. لا تتصل بأسعار Pocket Option ولا تقدم توصيات تداول حقيقية. تداول الخيارات الثنائية عالي المخاطر.
+</div>
+<div class="card">
+<label>اختر زوج العملات</label>
+<select id="pair">
+<option>EUR/USD</option>
+<option>GBP/USD</option>
+<option>USD/JPY</option>
+</select>
+<label>الإطار الزمني</label>
+<select disabled><option>5 دقائق</option></select>
+<label>بيانات الشموع CSV</label>
+<small>كل سطر بالترتيب: الوقت, الافتتاح, الأعلى, الأدنى, الإغلاق. أدخل 55 شمعة على الأقل.</small>
+<textarea id="data" placeholder="09:00,1.0800,1.0810,1.0790,1.0805"></textarea>
+<button onclick="runAnalysis()">تحليل البيانات</button>
+<button class="secondary" onclick="demo()">تجربة بيانات افتراضية</button>
+</div>
+<div class="card" id="result">
+<div id="pairName"></div>
+<div id="signal" class="signal wait">WAIT</div>
+<div id="values"></div>
+<h3>أسباب النتيجة</h3>
+<ul id="reasons"></ul>
+</div>
+<div class="card">
+<h3>طريقة الاستخدام</h3>
+<small>
+1. اختر زوج العملات.<br>
+2. أدخل بيانات الشموع الصحيحة.<br>
+3. اضغط تحليل البيانات.<br>
+4. إذا كانت المؤشرات متضاربة فالنتيجة انتظار WAIT.<br>
+لا تستخدم البيانات الافتراضية في التداول.
+</small>
+</div>
+</main>
+<script>
+function ema(a,p){
+ let k=2/(p+1),v=a[0],out=[v];
+ for(let i=1;i<a.length;i++){v=a[i]*k+v*(1-k);out.push(v)}
+ return out;
+}
+function rsi(a){
+ let g=0,l=0;
+ for(let i=a.length-14;i<a.length;i++){
+  let d=a[i]-a[i-1];
+  if(d>0)g+=d;else l-=d;
+ }
+ if(l===0)return 100;
+ return 100-100/(1+(g/14)/(l/14));
+}
+function analyze(rows,demoMode){
+ if(rows.length<55)throw Error("أدخل 55 شمعة على الأقل.");
+ let c=rows.map(x=>x.c),last=rows.at(-1),prev=rows.at(-2);
+ let e20=ema(c,20).at(-1),e50=ema(c,50).at(-1),r=rsi(c);
+ let fast=ema(c,12),slow=ema(c,26);
+ let m=fast.map((v,i)=>v-slow[i]);
+ let sig=ema(m,9);
+ let score=0,reasons=[];
+ if(last.c>e20&&e20>e50){score++;reasons.push("المتوسطات تميل للصعود")}
+ else if(last.c<e20&&e20<e50){score--;reasons.push("المتوسطات تميل للهبوط")}
+ else reasons.push("المتوسطات غير متوافقة");
+ if(m.at(-1)>sig.at(-1)){score++;reasons.push("MACD يميل للصعود")}
+ else{score--;reasons.push("MACD يميل للهبوط")}
+ if(r>50&&r<70){score++;reasons.push("RSI فوق 50")}
+ else if(r<50&&r>30){score--;reasons.push("RSI تحت 50")}
+ else reasons.push("RSI في منطقة متطرفة");
+ let bull=last.c>last.o&&prev.c<prev.o&&last.c>=prev.o&&last.o<=prev.c;
+ let bear=last.c<last.o&&prev.c>prev.o&&last.c<=prev.o&&last.o>=prev.c;
+ if(bull){score++;reasons.push("ابتلاع شرائي محتمل")}
+ else if(bear){score--;reasons.push("ابتلاع بيعي محتمل")}
+ else reasons.push("لا يوجد ابتلاع واضح");
+ let signal="WAIT — انتظار",cls="wait";
+ if(score>=3){signal="CALL — ميل صاعد تجريبي";cls="call"}
+ if(score<=-3){signal="PUT — ميل هابط تجريبي";cls="put"}
+ document.getElementById("result").style.display="block";
+ document.getElementById("pairName").textContent=document.getElementById("pair").value+" | 5 دقائق";
+ let s=document.getElementById("signal");s.textContent=signal;s.className="signal "+cls;
+ document.getElementById("values").innerHTML=
+ "RSI: "+r.toFixed(2)+"<br>EMA20: "+e20.toFixed(5)+
+ "<br>EMA50: "+e50.toFixed(5)+
+ "<br>MACD: "+m.at(-1).toFixed(6);
+ document.getElementById("reasons").innerHTML=reasons.map(x=>"<li>"+x+"</li>").join("");
+ if(demoMode)document.getElementById("pairName").textContent+=" — بيانات مصطنعة للتجربة فقط";
+}
+function runAnalysis(){
+ try{
+ let rows=document.getElementById("data").value.trim().split(/\n/).map(line=>{
+  let a=line.split(",").map(x=>x.trim());
+  if(a.length<5)throw Error("صيغة البيانات غير صحيحة.");
+  let n=a.slice(1,5).map(Number);
+  if(n.some(x=>!Number.isFinite(x)))throw Error("تأكد من كتابة الأسعار أرقاماً.");
+  let [o,h,l,c]=n;
+  if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error("قيم الشمعة غير صحيحة.");
+  return {o,h,l,c};
+ });
+ analyze(rows,false);
+ }catch(e){alert(e.message)}
+}
+function demo(){
+ let c=1.08,rows=[];
+ for(let i=0;i<90;i++){
+  let o=c;
+  c+=0.000025+Math.sin(i*1.7)*0.00013+Math.cos(i*.43)*0.00004;
+  rows.push({o,h:Math.max(o,c)+.0001,l:Math.min(o,c)-.0001,c});
+ }
+ document.getElementById("data").value=rows.map((x,i)=>[i,x.o,x.h,x.l,x.c].join(",")).join("\n");
+ analyze(rows,true);
+}
+</script>
+</body>
+</html>
