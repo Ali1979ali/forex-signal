@@ -158,10 +158,10 @@ async function loadMarketData(){
   if(!response.ok||!payload.ok)throw Error(payload.error||'مصدر الأسعار غير متاح حالياً');
   const bars=payload.candles.map(x=>({o:x.open,h:x.high,l:x.low,c:x.close,t:x.time})).filter(x=>[x.o,x.h,x.l,x.c].every(Number.isFinite));
   if(bars.length<30)throw Error('وصلت بيانات غير كافية من مزود السوق.');
-  analyzeBars(bars,'live');
   const last=bars[bars.length-1];
   const maxAge=interval==='1m'?5*60000:interval==='5m'?18*60000:40*60000;
   if(Date.now()-last.t>maxAge)throw Error('آخر شمعة قديمة؛ أوقفت الإشارة حتى تصل بيانات أحدث.');
+  analyzeBars(bars,'live');
   $('market-time').textContent=new Date(last.t).toLocaleTimeString('ar');
   $('connection').textContent='● بيانات السوق: '+(payload.delayed?'قد تكون متأخرة':'وصلت');
   $('connection').style.borderColor='#176b55';
@@ -169,7 +169,8 @@ async function loadMarketData(){
  }catch(e){
   $('feed-status').textContent='تعذر الاتصال';
   $('feed-status').className='tag warn';
-  $('connection').textContent='● مصدر الأسعار غير متاح — تحقق من النشر';
+  $('signal').textContent='WAIT — لا توجد بيانات حديثة';$('signal').style.color='var(--gold)';notifySignal('WAIT');
+  $('connection').textContent='● بيانات السوق قديمة أو غير متاحة';
   $('connection').style.color='var(--gold)';
   $('details').textContent=e.message+' — يمكنك استخدام إدخال OHLC اليدوي مؤقتاً.';
  }finally{marketBusy=false;}
