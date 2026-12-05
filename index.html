@@ -36,14 +36,7 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
 </section>
 <section class="card chart-card">
  <h3 class="heading">الرسم البياني المباشر — EUR/USD</h3>
- <div class="chart-frame">
-  <div class="tradingview-widget-container">
-   <div class="tradingview-widget-container__widget"></div>
-   <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-   {"autosize":true,"symbol":"OANDA:EURUSD","interval":"1","timezone":"Etc/UTC","theme":"dark","style":"1","locale":"ar","allow_symbol_change":true,"calendar":false,"support_host":"https://www.tradingview.com"}
-   </script>
-  </div>
- </div>
+ <div class="chart-frame"><div id="tv-chart" class="tradingview-widget-container" aria-label="الرسم البياني"></div></div>
  <p class="muted">الرسم البياني مقدم من TradingView وقد تختلف إتاحة الأسعار أو تأخيرها حسب مزود البيانات والمنطقة. هذا الرسم لا يغذي محرك الإشارات أدناه تلقائياً.</p>
 </section>
 <section class="main">
@@ -59,9 +52,9 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
  <div class="card">
   <h3 class="heading">حالة النظام</h3>
   <div class="row"><span>الرسم البياني</span><span class="tag ok">مدمج عبر TradingView</span></div>
-  <div class="row"><span>تغذية محرك التحليل تلقائياً</span><span class="tag warn">غير متاحة</span></div>
-  <div class="row"><span>تنفيذ الصفقات</span><span class="tag">غير متاح</span></div>
-  <div class="row"><span>إشارات موثقة</span><span class="tag">لا توجد</span></div>
+  <div class="row"><span>مصدر بيانات التحليل</span><span class="tag warn" id="feed-status">إدخال يدوي</span></div>
+  <div class="row"><span>تنفيذ الصفقات</span><span class="tag">معطل للحماية</span></div>
+  <div class="row"><span>آخر تحليل</span><span class="tag" id="analysis-time">لم يبدأ</span></div>
   <div class="signal" id="signal">WAIT — بانتظار بيانات صالحة</div>
   <p class="muted" id="details">أدخل بيانات الشموع يدوياً لتحليل RSI وEMA. لا يستخرج التطبيق الأسعار من الرسم البياني.</p>
  </div>
@@ -74,20 +67,73 @@ const $=id=>document.getElementById(id);
 let installPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('install').hidden=true;});
-function rsi(closes,n=14){let gain=0,loss=0;for(let i=closes.length-n;i<closes.length;i++){const d=closes[i]-closes[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return gain===0?50:100;const rs=(gain/n)/(loss/n);return 100-100/(1+rs);}
-function ema(a,n){const k=2/(n+1);let v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v;}
+function ema(values,period){
+ if(values.length<period)throw Error('عدد الشموع غير كافٍ لحساب المتوسط.');
+ let value=values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+ const k=2/(period+1);
+ for(let i=period;i<values.length;i++)value=values[i]*k+value*(1-k);
+ return value;
+}
+function rsiWilder(values,period=14){
+ if(values.length<=period)throw Error('يلزم 15 إغلاقاً على الأقل لحساب RSI.');
+ let gains=0,losses=0;
+ for(let i=1;i<=period;i++){const d=values[i]-values[i-1];gains+=Math.max(d,0);losses+=Math.max(-d,0);}
+ let avgGain=gains/period,avgLoss=losses/period;
+ for(let i=period+1;i<values.length;i++){
+  const d=values[i]-values[i-1];
+  avgGain=(avgGain*(period-1)+Math.max(d,0))/period;
+  avgLoss=(avgLoss*(period-1)+Math.max(-d,0))/period;
+ }
+ if(avgLoss===0)return avgGain===0?50:100;
+ return 100-(100/(1+avgGain/avgLoss));
+}
+function parseBars(raw){
+ const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ if(lines.length>1000)throw Error('الحد الأقصى 1000 شمعة في كل تحليل.');
+ return lines.map((line,index)=>{
+  const parts=line.split(/[;,\\s]+/).filter(Boolean);
+  if(parts.length!==4)throw Error('السطر '+(index+1)+': أدخل أربع قيم فقط open,high,low,close.');
+  const [o,h,l,c]=parts.map(Number);
+  if(![o,h,l,c].every(Number.isFinite)||![o,h,l,c].every(x=>x>0))throw Error('قيمة غير صالحة في السطر '+(index+1)+'.');
+  if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error('ترتيب OHLC غير منطقي في السطر '+(index+1)+'.');
+  return{o,h,l,c};
+ });
+}
 $('analyze').addEventListener('click',()=>{
  try{
-  const lines=$('candles').value.trim().split(/\n/).filter(Boolean);
-  if(lines.length<30)throw Error('أدخل 30 شمعة على الأقل بصيغة open,high,low,close.');
-  const bars=lines.map((line,i)=>{const a=line.split(',').map(Number);if(a.length!==4||a.some(x=>!Number.isFinite(x)||x<=0))throw Error('صيغة غير صحيحة في السطر '+(i+1));const [o,h,l,c]=a;if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error('قيم الشمعة غير منطقية في السطر '+(i+1));return{o,h,l,c};});
-  const closes=bars.map(b=>b.c),last=bars.at(-1),r=rsi(closes),e9=ema(closes.slice(-25),9),e21=ema(closes.slice(-25),21);
-  let score=0,why=[];if(e9>e21&&last.c>e9){score++;why.push('السعر أعلى من EMA 9 وEMA 9 أعلى من EMA 21.');}else if(e9<e21&&last.c<e9){score--;why.push('السعر أدنى من EMA 9 وEMA 9 أدنى من EMA 21.');}else why.push('المتوسطات غير متوافقة.');
-  if(r>50&&r<68){score++;why.push('RSI يميل للصعود دون بلوغ التشبع.');}else if(r<50&&r>32){score--;why.push('RSI يميل للهبوط دون بلوغ التشبع.');}else why.push('RSI محايد أو في منطقة متطرفة.');
-  let result='WAIT — انتظار';if(score===2)result='CALL — ميل صاعد تجريبي';if(score===-2)result='PUT — ميل هابط تجريبي';
-  $('signal').textContent=result;$('details').textContent='تحليل يدوي غير حي لعدد '+bars.length+' شمعة. RSI: '+r.toFixed(1)+' | EMA 9: '+e9.toFixed(5)+' | EMA 21: '+e21.toFixed(5)+'. '+why.join(' ');
- }catch(e){$('signal').textContent='WAIT — لا توجد إشارة';$('details').textContent=e.message;}
+  const bars=parseBars($('candles').value);
+  if(bars.length<30)throw Error('أدخل 30 شمعة على الأقل. الأقدم أولاً والأحدث أخيراً.');
+  const closes=bars.map(b=>b.c),last=bars[bars.length-1],prev=bars[bars.length-2];
+  const r=rsiWilder(closes,14),e9=ema(closes.slice(-60),9),e21=ema(closes.slice(-60),21);
+  const up=e9>e21&&last.c>e9,down=e9<e21&&last.c<e9;
+  const rsiUp=r>50&&r<70,rsiDown=r<50&&r>30;
+  const candleUp=last.c>last.o&&last.c>prev.c,candleDown=last.c<last.o&&last.c<prev.c;
+  const score=(up?1:0)-(down?1:0)+(rsiUp?1:0)-(rsiDown?1:0)+(candleUp?1:0)-(candleDown?1:0);
+  let result='WAIT — لا يوجد توافق كافٍ',tone='var(--gold)';
+  if(score===3){result='CALL — توافق صاعد تجريبي';tone='var(--green)';}
+  if(score===-3){result='PUT — توافق هابط تجريبي';tone='var(--red)';}
+  $('signal').textContent=result;$('signal').style.color=tone;
+  $('analysis-time').textContent=new Date().toLocaleTimeString('ar');
+  $('feed-status').textContent='بيانات يدوية';
+  const fmt=x=>x.toFixed(5);
+  $('details').textContent='عدد الشموع: '+bars.length+' | RSI(14): '+r.toFixed(1)+' | EMA(9): '+fmt(e9)+' | EMA(21): '+fmt(e21)+' | توافق الشروط: '+Math.abs(score)+'/3. '+(score===3?'الاتجاه صاعد وفق الشروط التجريبية.':score===-3?'الاتجاه هابط وفق الشروط التجريبية.':'الشروط غير مكتملة؛ الانتظار أفضل من فرض إشارة.'));
+ }catch(e){
+  $('signal').textContent='WAIT — بيانات غير صالحة';$('signal').style.color='var(--gold)';$('details').textContent=e.message;
+ }
 });
+const tvSymbols={'EUR/USD':'OANDA:EURUSD','GBP/USD':'OANDA:GBPUSD','USD/JPY':'OANDA:USDJPY','AUD/USD':'OANDA:AUDUSD','USD/CHF':'OANDA:USDCHF'};
+const tvIntervals={'1 دقيقة':'1','5 دقائق':'5','15 دقيقة':'15'};
+function renderChart(){
+ const host=$('tv-chart');host.innerHTML='';
+ const script=document.createElement('script');
+ script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+ script.async=true;
+ script.text=JSON.stringify({autosize:true,symbol:tvSymbols[$('pair').value]||'OANDA:EURUSD',interval:tvIntervals[$('timeframe').value]||'1',timezone:'Etc/UTC',theme:'dark',style:'1',locale:'ar',allow_symbol_change:true,calendar:false,support_host:'https://www.tradingview.com'});
+ host.appendChild(script);
+}
+$('pair').addEventListener('change',renderChart);
+$('timeframe').addEventListener('change',renderChart);
+renderChart();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 </script>
 </body></html>
