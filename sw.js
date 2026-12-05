@@ -1,4 +1,4 @@
-const CACHE='smart-pocket-ai-v3';
+const CACHE='smart-pocket-ai-v4';
 const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon.svg'];
 self.addEventListener('install',event=>{
   self.skipWaiting();
