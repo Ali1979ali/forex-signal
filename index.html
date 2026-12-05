@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#091321">
-<meta name="description" content="SMART POCKET AI — مساعد متابعة وتحليل تجريبي لزوج EUR/USD">
+<meta name="description" content="SMART POCKET AI — مساعد متابعة وتحليل تجريبي للفوركس">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icons/icon.svg">
@@ -12,27 +12,39 @@
 <style>
 :root{color-scheme:dark;--bg:#091321;--panel:#111f32;--line:#263b55;--txt:#edf5ff;--muted:#91a6c0;--green:#28d69a;--red:#ff6d83;--gold:#f3c66b;--blue:#79aaff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#1b3658 0,transparent 42%),var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
-.wrap{max-width:960px;margin:auto;padding:18px 14px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.wrap{max-width:1100px;margin:auto;padding:18px 14px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .brand{font-size:23px;font-weight:850;letter-spacing:.3px}.brand span{color:var(--green)}.sub,.muted{color:var(--muted);font-size:12px}.status{border:1px solid #765c2c;background:#302817;color:var(--gold);border-radius:30px;padding:8px 11px;font-size:11px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.card{background:linear-gradient(145deg,#14243a,#101c2d);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}.k{color:var(--muted);font-size:12px}.v{font-size:23px;font-weight:800;margin-top:7px}.green{color:var(--green)}.gold{color:var(--gold)}
 .main{display:grid;grid-template-columns:1.2fr .8fr;gap:10px;margin-top:10px}.heading{font-weight:750;margin:0 0 13px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #253850;font-size:13px}.row:last-child{border:0}.tag{font-size:11px;padding:5px 9px;border-radius:30px;background:#293c55;color:#c9dcf3}.tag.warn{background:#3b301d;color:var(--gold)}.tag.ok{background:#103a30;color:var(--green)}
-label{display:block;color:var(--muted);font-size:12px;margin:12px 0 7px}select,input,textarea{width:100%;background:#0a1728;color:var(--txt);border:1px solid #304761;border-radius:10px;padding:11px;font:inherit;font-size:14px}textarea{min-height:116px;direction:ltr;text-align:left}
-.btn{border:0;border-radius:10px;padding:12px 14px;font-weight:750;cursor:pointer;background:#1b9e75;color:white;width:100%;margin-top:10px}.btn.secondary{background:#293d58;color:var(--txt)}.btn:disabled{opacity:.55}
+label{display:block;color:var(--muted);font-size:12px;margin:12px 0 7px}select,textarea{width:100%;background:#0a1728;color:var(--txt);border:1px solid #304761;border-radius:10px;padding:11px;font:inherit;font-size:14px}textarea{min-height:116px;direction:ltr;text-align:left}
+.btn{border:0;border-radius:10px;padding:12px 14px;font-weight:750;cursor:pointer;background:#1b9e75;color:white;width:100%;margin-top:10px}.btn.secondary{background:#293d58;color:var(--txt)}
 .notice{font-size:12px;line-height:1.85;color:#f1d58e;background:#302817;border:1px solid #6b552c;border-radius:12px;padding:12px;margin-top:10px}
 .signal{font-size:20px;font-weight:800;text-align:center;padding:16px 8px;border-radius:12px;background:#0b1727;border:1px solid var(--line);margin-top:12px}
-pre{white-space:pre-wrap;word-break:break-word;font:12px/1.8 inherit;color:#cbd9e9}
+.chart-card{margin-top:10px}.chart-frame{height:480px;width:100%;border-radius:12px;overflow:hidden}.tradingview-widget-container,.tradingview-widget-container__widget{height:100%;width:100%}
 footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
-@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.main{grid-template-columns:1fr}.v{font-size:21px}}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.main{grid-template-columns:1fr}.v{font-size:21px}.chart-frame{height:420px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header class="top"><div><div class="brand">SMART <span>POCKET AI</span></div><div class="sub">مساعد متابعة وتحليل — نسخة الويب القابلة للتثبيت</div></div><div class="status" id="connection">● غير متصل بمصدر أسعار</div></header>
+<header class="top"><div><div class="brand">SMART <span>POCKET AI</span></div><div class="sub">مساعد متابعة وتحليل — نسخة الويب القابلة للتثبيت</div></div><div class="status" id="connection">● الرسم البياني الخارجي — تحقق من توفر البيانات</div></header>
 <section class="grid">
  <div class="card"><div class="k">رأس المال المرجعي</div><div class="v">$100.00</div></div>
  <div class="card"><div class="k">المخاطرة المستهدفة</div><div class="v gold">$1.00</div></div>
- <div class="card"><div class="k">زوج العملات</div><div class="v">EUR/USD</div></div>
+ <div class="card"><div class="k">زوج العملات الافتراضي</div><div class="v">EUR/USD</div></div>
  <div class="card"><div class="k">الإطار الزمني</div><div class="v">1 دقيقة</div></div>
+</section>
+<section class="card chart-card">
+ <h3 class="heading">الرسم البياني المباشر — EUR/USD</h3>
+ <div class="chart-frame">
+  <div class="tradingview-widget-container">
+   <div class="tradingview-widget-container__widget"></div>
+   <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+   {"autosize":true,"symbol":"OANDA:EURUSD","interval":"1","timezone":"Etc/UTC","theme":"dark","style":"1","locale":"ar","allow_symbol_change":true,"calendar":false,"support_host":"https://www.tradingview.com"}
+   </script>
+  </div>
+ </div>
+ <p class="muted">الرسم البياني مقدم من TradingView وقد تختلف إتاحة الأسعار أو تأخيرها حسب مزود البيانات والمنطقة. هذا الرسم لا يغذي محرك الإشارات أدناه تلقائياً.</p>
 </section>
 <section class="main">
  <div class="card">
@@ -46,14 +58,15 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
  </div>
  <div class="card">
   <h3 class="heading">حالة النظام</h3>
-  <div class="row"><span>مصدر الأسعار الحية</span><span class="tag warn">غير مربوط</span></div>
+  <div class="row"><span>الرسم البياني</span><span class="tag ok">مدمج عبر TradingView</span></div>
+  <div class="row"><span>تغذية محرك التحليل تلقائياً</span><span class="tag warn">غير متاحة</span></div>
   <div class="row"><span>تنفيذ الصفقات</span><span class="tag">غير متاح</span></div>
   <div class="row"><span>إشارات موثقة</span><span class="tag">لا توجد</span></div>
   <div class="signal" id="signal">WAIT — بانتظار بيانات صالحة</div>
-  <p class="muted" id="details">لن يعرض التطبيق CALL أو PUT دون بيانات شموع تدخلها أنت. لا توجد أسعار أو نتائج افتراضية.</p>
+  <p class="muted" id="details">أدخل بيانات الشموع يدوياً لتحليل RSI وEMA. لا يستخرج التطبيق الأسعار من الرسم البياني.</p>
  </div>
 </section>
-<div class="notice">تنبيه: هذه نسخة أولية للمراقبة والاختبار فقط. ليست متصلة حالياً بـ Pocket Option أو بمصدر أسعار حي، ولا تنفذ أي صفقة. الخيارات الثنائية عالية المخاطر وقد تخسر كامل مبلغ الصفقة؛ لا تعتبر ميزانية 1 دولار ضماناً لحد الخسارة.</div>
+<div class="notice">تنبيه: هذه نسخة للمراقبة والاختبار فقط. عرض الرسم البياني لا يعني وجود اتصال برمجي بمحرك الإشارات أو بمنصة Pocket Option. لا تنفذ أي صفقة تلقائياً. قد تتأخر بيانات السوق أو تختلف حسب مزودها. الخيارات الثنائية عالية المخاطر وقد تخسر كامل مبلغ الصفقة؛ لا تعتبر ميزانية 1 دولار ضماناً لحد الخسارة.</div>
 <footer>SMART POCKET AI • PWA • لا تطلب بيانات تسجيل الدخول أو مفاتيح الحساب</footer>
 </div>
 <script>
