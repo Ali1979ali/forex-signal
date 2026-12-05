@@ -103,9 +103,17 @@ function analyzeBars(bars,source){
  $('details').textContent='عدد الشموع: '+bars.length+' | RSI(14): '+r.toFixed(1)+' | EMA(9): '+fmt(e9)+' | EMA(21): '+fmt(e21)+' | توافق الشروط: '+Math.abs(score)+'/3. '+(score===3?'اتجاه صاعد وفق القواعد التجريبية فقط.':score===-3?'اتجاه هابط وفق القواعد التجريبية فقط.':'الشروط غير مكتملة؛ الانتظار أفضل من فرض إشارة.');
 }
 function parseBars(raw){
- const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=raw.split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
  if(lines.length>1000)throw Error('الحد الأقصى 1000 شمعة في كل تحليل.');
- return lines.map((line,index)=>{const parts=line.split(/[;,\\s]+/).filter(Boolean);if(parts.length!==4)throw Error('السطر '+(index+1)+': أدخل open,high,low,close.');const[o,h,l,c]=parts.map(Number);if(![o,h,l,c].every(Number.isFinite)||![o,h,l,c].every(x=>x>0))throw Error('قيمة غير صالحة في السطر '+(index+1));if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error('ترتيب OHLC غير منطقي في السطر '+(index+1));return{o,h,l,c};});
+ return lines.map((line,index)=>{
+  const normalized=line.replaceAll(',', ' ').replaceAll(';',' ').replaceAll(String.fromCharCode(9),' ').trim();
+  const parts=normalized.split(' ').filter(Boolean);
+  if(parts.length!==4)throw Error('السطر '+(index+1)+': أدخل open,high,low,close.');
+  const[o,h,l,c]=parts.map(Number);
+  if(![o,h,l,c].every(Number.isFinite)||![o,h,l,c].every(x=>x>0))throw Error('قيمة غير صالحة في السطر '+(index+1));
+  if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error('ترتيب OHLC غير منطقي في السطر '+(index+1));
+  return{o,h,l,c};
+ });
 }
 $('analyze').addEventListener('click',()=>{try{analyzeBars(parseBars($('candles').value),'manual');}catch(e){$('signal').textContent='WAIT — بيانات غير صالحة';$('signal').style.color='var(--gold)';$('details').textContent=e.message;}});
 const tvSymbols={'EUR/USD':'OANDA:EURUSD','GBP/USD':'OANDA:GBPUSD','USD/JPY':'OANDA:USDJPY','AUD/USD':'OANDA:AUDUSD','USD/CHF':'OANDA:USDCHF'};
