@@ -156,11 +156,19 @@ async function loadMarketData(){
   const response=await fetch('./.netlify/functions/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store'});
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw Error(payload.error||'مصدر الأسعار غير متاح حالياً');
-  const bars=payload.candles.map(x=>({o:x.open,h:x.high,l:x.low,c:x.close,t:x.time})).filter(x=>[x.o,x.h,x.l,x.c].every(Number.isFinite));
-  if(bars.length<30)throw Error('وصلت بيانات غير كافية من مزود السوق.');
+  if(!Array.isArray(payload.candles))throw Error('استجابة مزود السوق لا تحتوي على قائمة شموع.');
+  const intervalMs=interval==='1m'?60000:interval==='5m'?300000:900000;
+  const bars=payload.candles
+   .map(x=>({o:Number(x.open),h:Number(x.high),l:Number(x.low),c:Number(x.close),t:Number(x.time)}))
+   .filter(x=>[x.o,x.h,x.l,x.c,x.t].every(Number.isFinite)&&x.o>0&&x.h>=Math.max(x.o,x.c)&&x.l<=Math.min(x.o,x.c)&&x.h>=x.l)
+   .sort((a,b)=>a.t-b.t)
+   .filter((x,i,a)=>i===0||x.t>a[i-1].t)
+   // Ignore the still-forming candle; signals use closed candles only.
+   .filter(x=>x.t+intervalMs<=Date.now()-2000);
+  if(bars.length<30)throw Error('وصلت '+bars.length+' شمعة مغلقة فقط؛ يلزم 30 شمعة صالحة على الأقل.');
   const last=bars[bars.length-1];
   const maxAge=interval==='1m'?5*60000:interval==='5m'?18*60000:40*60000;
-  if(Date.now()-last.t>maxAge)throw Error('آخر شمعة قديمة؛ أوقفت الإشارة حتى تصل بيانات أحدث.');
+  if(Date.now()-last.t>maxAge)throw Error('آخر شمعة مغلقة قديمة؛ أوقفت الإشارة حتى تصل بيانات أحدث.');
   analyzeBars(bars,'live');
   $('market-time').textContent=new Date(last.t).toLocaleTimeString('ar');
   $('connection').textContent='● بيانات السوق: '+(payload.delayed?'قد تكون متأخرة':'وصلت');
@@ -169,6 +177,7 @@ async function loadMarketData(){
  }catch(e){
   $('feed-status').textContent='تعذر الاتصال';
   $('feed-status').className='tag warn';
+  $('market-time').textContent='لا توجد بيانات حديثة';
   $('signal').textContent='WAIT — لا توجد بيانات حديثة';$('signal').style.color='var(--gold)';notifySignal('WAIT');
   $('connection').textContent='● بيانات السوق قديمة أو غير متاحة';
   $('connection').style.color='var(--gold)';
