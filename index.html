@@ -35,7 +35,7 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
  <div class="card"><div class="k">الإطار الزمني</div><div class="v">1 دقيقة</div></div>
 </section>
 <section class="card chart-card">
- <h3 class="heading">الرسم البياني المباشر — EUR/USD</h3>
+ <h3 class="heading" id="chart-title">الرسم البياني المباشر — EUR/USD</h3>
  <div class="chart-frame"><div id="tv-chart" class="tradingview-widget-container" aria-label="الرسم البياني"></div></div>
  <p class="muted">الرسم البياني مقدم من TradingView. بيانات التحليل التلقائي تُجلب بشكل منفصل من مصدر عام عبر خادم Netlify، وقد تكون متأخرة أو غير متاحة. لا تعتبرها أسعار تنفيذ.</p>
 </section>
@@ -132,6 +132,7 @@ $('analyze').addEventListener('click',()=>{try{analyzeBars(parseBars($('candles'
 const tvSymbols={'EUR/USD':'OANDA:EURUSD','GBP/USD':'OANDA:GBPUSD','USD/JPY':'OANDA:USDJPY','AUD/USD':'OANDA:AUDUSD','USD/CHF':'OANDA:USDCHF'};
 const tvIntervals={'1 دقيقة':'1','5 دقائق':'5','15 دقيقة':'15'};
 function renderChart(){
+ $('chart-title').textContent='الرسم البياني — '+$('pair').value+' · '+$('timeframe').value;
  const host=$('tv-chart');host.innerHTML='';
  const script=document.createElement('script');
  script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
@@ -143,18 +144,21 @@ $('pair').addEventListener('change',renderChart);
 $('timeframe').addEventListener('change',()=>{renderChart();loadMarketData();});
 $('pair').addEventListener('change',loadMarketData);
 renderChart();
-let marketBusy=false,marketTimer=null;
+let marketTimer=null,marketRequestId=0,marketAbort=null;
 const apiSymbols={'EUR/USD':'EURUSD=X','GBP/USD':'GBPUSD=X','USD/JPY':'JPY=X','AUD/USD':'AUDUSD=X','USD/CHF':'CHF=X'};
 const apiIntervals={'1 دقيقة':'1m','5 دقائق':'5m','15 دقيقة':'15m'};
 async function loadMarketData(){
- if(marketBusy)return;
- marketBusy=true;
+ const requestId=++marketRequestId;
+ if(marketAbort)marketAbort.abort();
+ const controller=new AbortController();
+ marketAbort=controller;
  $('feed-status').textContent='جارٍ جلب الأسعار…';
  try{
   const symbol=apiSymbols[$('pair').value]||'EURUSD=X';
   const interval=apiIntervals[$('timeframe').value]||'1m';
-  const response=await fetch('./.netlify/functions/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store'});
+  const response=await fetch('./.netlify/functions/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store',signal:controller.signal});
   const payload=await response.json();
+  if(requestId!==marketRequestId)return;
   if(!response.ok||!payload.ok)throw Error(payload.error||'مصدر الأسعار غير متاح حالياً');
   if(!Array.isArray(payload.candles))throw Error('استجابة مزود السوق لا تحتوي على قائمة شموع.');
   const intervalMs=interval==='1m'?60000:interval==='5m'?300000:900000;
@@ -175,6 +179,7 @@ async function loadMarketData(){
   $('connection').style.borderColor='#176b55';
   $('connection').style.color='var(--green)';
  }catch(e){
+  if(requestId!==marketRequestId)return;
   $('feed-status').textContent='تعذر الاتصال';
   $('feed-status').className='tag warn';
   $('market-time').textContent='لا توجد بيانات حديثة';
@@ -182,7 +187,9 @@ async function loadMarketData(){
   $('connection').textContent='● بيانات السوق قديمة أو غير متاحة';
   $('connection').style.color='var(--gold)';
   $('details').textContent=e.message+' — يمكنك استخدام إدخال OHLC اليدوي مؤقتاً.';
- }finally{marketBusy=false;}
+ }finally{
+  if(requestId===marketRequestId)marketAbort=null;
+ }
 }
 function startMarketPolling(){
  if(marketTimer)clearInterval(marketTimer);
