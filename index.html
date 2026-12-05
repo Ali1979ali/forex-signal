@@ -9,134 +9,398 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:#0b1220;color:#eef4fc;font-family:Arial,sans-serif}
-main{max-width:600px;margin:auto}
+main{max-width:650px;margin:auto}
 h2{text-align:center;color:#35d6a0}
+h3{margin-top:18px}
 .card{background:#172438;border:1px solid #30415a;border-radius:14px;padding:15px;margin:14px 0}
-.notice{color:#ffe29b;background:#352c1a;padding:12px;border-radius:10px;line-height:1.7;font-size:13px}
+.notice{color:#ffe29b;background:#352c1a;padding:12px;border-radius:10px;line-height:1.8;font-size:13px}
 label{display:block;margin:12px 0 7px;color:#bdcce0}
 select,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #40536c;background:#0b1728;color:white;font-size:15px}
-textarea{height:180px;direction:ltr;text-align:left}
+textarea{height:150px;direction:ltr;text-align:left}
 button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#27c58a;color:#062318;font-size:16px;font-weight:bold}
+button:disabled{opacity:.55}
 .secondary{background:#30445e;color:white}
 #result{display:none}
-.signal{font-size:25px;font-weight:bold;text-align:center;margin:18px}
+.signal{font-size:25px;font-weight:bold;text-align:center;margin:18px 0}
 .wait{color:#ffd36b}.call{color:#27c58a}.put{color:#ff7180}
-li{line-height:1.9}
-small{color:#aabbd0;line-height:1.8}
+small{color:#aabbd0;line-height:1.9}
+.info{line-height:2;color:#dce8f5;font-size:14px;overflow-wrap:anywhere}
+.status{padding:10px;border-radius:9px;background:#0b1728;color:#c8d7e8;line-height:1.8;font-size:13px;margin-top:10px}
+.muted{color:#aabbd0}
+hr{border:0;border-top:1px solid #30415a;margin:16px 0}
 </style>
 </head>
 <body>
 <main>
 <h2>📈 مراقب الإشارات</h2>
+
 <div class="notice">
-تنبيه: هذه نسخة تجريبية تعليمية. لا تتصل بأسعار Pocket Option ولا تقدم توصيات تداول حقيقية. تداول الخيارات الثنائية عالي المخاطر.
+تنبيه مهم: البيانات من Biquote وليست أسعار Pocket Option أو OTC بالضرورة.
+الإشارات تحليل فني تجريبي وليست توصية أو ضماناً للربح. لا ينفّذ التطبيق أي صفقة.
 </div>
+
 <div class="card">
-<label>اختر زوج العملات</label>
+<label for="pair">اختر زوج العملات</label>
 <select id="pair">
-<option>EUR/USD</option>
-<option>GBP/USD</option>
-<option>USD/JPY</option>
+<option value="EURUSD">EUR/USD</option>
+<option value="GBPUSD">GBP/USD</option>
+<option value="USDJPY">USD/JPY</option>
 </select>
+
 <label>الإطار الزمني</label>
 <select disabled><option>5 دقائق</option></select>
-<label>بيانات الشموع CSV</label>
-<small>كل سطر بالترتيب: الوقت, الافتتاح, الأعلى, الأدنى, الإغلاق. أدخل 55 شمعة على الأقل.</small>
-<textarea id="data" placeholder="09:00,1.0800,1.0810,1.0790,1.0805"></textarea>
-<button onclick="runAnalysis()">تحليل البيانات</button>
-<button class="secondary" onclick="demo()">تجربة بيانات افتراضية</button>
+
+<button id="liveBtn">تحديث السعر وتحليل الشموع</button>
+<div id="status" class="status">اضغط زر التحديث لجلب البيانات من المصدر.</div>
 </div>
+
 <div class="card" id="result">
-<div id="pairName"></div>
-<div id="signal" class="signal wait">WAIT</div>
-<div id="values"></div>
+<div id="pairName" class="info"></div>
+<div id="signal" class="signal wait">WAIT — انتظار</div>
+<div id="values" class="info"></div>
+<hr>
 <h3>أسباب النتيجة</h3>
-<ul id="reasons"></ul>
+<ul id="reasons" class="info"></ul>
 </div>
+
 <div class="card">
-<h3>طريقة الاستخدام</h3>
+<h3>تحليل بيانات يدوية (اختياري)</h3>
 <small>
-1. اختر زوج العملات.<br>
-2. أدخل بيانات الشموع الصحيحة.<br>
-3. اضغط تحليل البيانات.<br>
-4. إذا كانت المؤشرات متضاربة فالنتيجة انتظار WAIT.<br>
-لا تستخدم البيانات الافتراضية في التداول.
+الصق 60 شمعة مغلقة على الأقل، كل سطر بالترتيب:
+الوقت,الافتتاح,الأعلى,الأدنى,الإغلاق.
+هذا التحليل يدوي وغير متصل بالسعر الحي.
+</small>
+<textarea id="data" placeholder="2026-12-05T10:00:00Z,1.0800,1.0810,1.0790,1.0805"></textarea>
+<button class="secondary" id="manualBtn">تحليل البيانات اليدوية</button>
+</div>
+
+<div class="card">
+<h3>كيف يعمل التطبيق؟</h3>
+<small>
+• يجلب شموع 5 دقائق والسعر الأخير من Biquote.<br>
+• يستبعد الشمعة التي لم تكتمل بعد.<br>
+• يرتب الشموع حسب الوقت قبل الحساب.<br>
+• يحسب RSI 14 وEMA 20 وEMA 50 وMACD 12/26/9.<br>
+• يفحص نموذج الابتلاع ومستويات الدعم والمقاومة القريبة.<br>
+• يعطي WAIT عند إغلاق السوق أو قدم السعر أو نقص البيانات أو تعارض المؤشرات.
 </small>
 </div>
 </main>
+
 <script>
-function ema(a,p){
- let k=2/(p+1),v=a[0],out=[v];
- for(let i=1;i<a.length;i++){v=a[i]*k+v*(1-k);out.push(v)}
- return out;
+"use strict";
+
+const API = "https://biquote.io/api";
+const MIN_BARS = 60;
+const $ = id => document.getElementById(id);
+
+function setStatus(message){
+  $("status").textContent = message;
 }
-function rsi(a){
- let g=0,l=0;
- for(let i=a.length-14;i<a.length;i++){
-  let d=a[i]-a[i-1];
-  if(d>0)g+=d;else l-=d;
- }
- if(l===0)return 100;
- return 100-100/(1+(g/14)/(l/14));
+
+function showResult(pair, signal, cls, values, reasons, label){
+  $("result").style.display = "block";
+  $("pairName").textContent = pair + " | إطار 5 دقائق | " + label;
+
+  const s = $("signal");
+  s.textContent = signal;
+  s.className = "signal " + cls;
+
+  $("values").textContent = values;
+  $("reasons").replaceChildren();
+
+  reasons.forEach(reason => {
+    const li = document.createElement("li");
+    li.textContent = reason;
+    $("reasons").appendChild(li);
+  });
 }
-function analyze(rows,demoMode){
- if(rows.length<55)throw Error("أدخل 55 شمعة على الأقل.");
- let c=rows.map(x=>x.c),last=rows.at(-1),prev=rows.at(-2);
- let e20=ema(c,20).at(-1),e50=ema(c,50).at(-1),r=rsi(c);
- let fast=ema(c,12),slow=ema(c,26);
- let m=fast.map((v,i)=>v-slow[i]);
- let sig=ema(m,9);
- let score=0,reasons=[];
- if(last.c>e20&&e20>e50){score++;reasons.push("المتوسطات تميل للصعود")}
- else if(last.c<e20&&e20<e50){score--;reasons.push("المتوسطات تميل للهبوط")}
- else reasons.push("المتوسطات غير متوافقة");
- if(m.at(-1)>sig.at(-1)){score++;reasons.push("MACD يميل للصعود")}
- else{score--;reasons.push("MACD يميل للهبوط")}
- if(r>50&&r<70){score++;reasons.push("RSI فوق 50")}
- else if(r<50&&r>30){score--;reasons.push("RSI تحت 50")}
- else reasons.push("RSI في منطقة متطرفة");
- let bull=last.c>last.o&&prev.c<prev.o&&last.c>=prev.o&&last.o<=prev.c;
- let bear=last.c<last.o&&prev.c>prev.o&&last.c<=prev.o&&last.o>=prev.c;
- if(bull){score++;reasons.push("ابتلاع شرائي محتمل")}
- else if(bear){score--;reasons.push("ابتلاع بيعي محتمل")}
- else reasons.push("لا يوجد ابتلاع واضح");
- let signal="WAIT — انتظار",cls="wait";
- if(score>=3){signal="CALL — ميل صاعد تجريبي";cls="call"}
- if(score<=-3){signal="PUT — ميل هابط تجريبي";cls="put"}
- document.getElementById("result").style.display="block";
- document.getElementById("pairName").textContent=document.getElementById("pair").value+" | 5 دقائق";
- let s=document.getElementById("signal");s.textContent=signal;s.className="signal "+cls;
- document.getElementById("values").innerHTML=
- "RSI: "+r.toFixed(2)+"<br>EMA20: "+e20.toFixed(5)+
- "<br>EMA50: "+e50.toFixed(5)+
- "<br>MACD: "+m.at(-1).toFixed(6);
- document.getElementById("reasons").innerHTML=reasons.map(x=>"<li>"+x+"</li>").join("");
- if(demoMode)document.getElementById("pairName").textContent+=" — بيانات مصطنعة للتجربة فقط";
+
+function ema(values, period){
+  const k = 2 / (period + 1);
+  let current = values[0];
+  const result = [current];
+
+  for(let i=1; i<values.length; i++){
+    current = values[i] * k + current * (1-k);
+    result.push(current);
+  }
+  return result;
 }
-function runAnalysis(){
- try{
- let rows=document.getElementById("data").value.trim().split(/\n/).map(line=>{
-  let a=line.split(",").map(x=>x.trim());
-  if(a.length<5)throw Error("صيغة البيانات غير صحيحة.");
-  let n=a.slice(1,5).map(Number);
-  if(n.some(x=>!Number.isFinite(x)))throw Error("تأكد من كتابة الأسعار أرقاماً.");
-  let [o,h,l,c]=n;
-  if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error("قيم الشمعة غير صحيحة.");
-  return {o,h,l,c};
- });
- analyze(rows,false);
- }catch(e){alert(e.message)}
+
+function rsi(values, period=14){
+  if(values.length <= period) throw Error("عدد الشموع لا يكفي لحساب RSI.");
+
+  let gains = 0, losses = 0;
+  for(let i=values.length-period; i<values.length; i++){
+    const change = values[i] - values[i-1];
+    if(change > 0) gains += change;
+    else losses -= change;
+  }
+
+  if(losses === 0) return gains === 0 ? 50 : 100;
+  const rs = (gains/period) / (losses/period);
+  return 100 - (100/(1+rs));
 }
-function demo(){
- let c=1.08,rows=[];
- for(let i=0;i<90;i++){
-  let o=c;
-  c+=0.000025+Math.sin(i*1.7)*0.00013+Math.cos(i*.43)*0.00004;
-  rows.push({o,h:Math.max(o,c)+.0001,l:Math.min(o,c)-.0001,c});
- }
- document.getElementById("data").value=rows.map((x,i)=>[i,x.o,x.h,x.l,x.c].join(",")).join("\n");
- analyze(rows,true);
+
+function calculate(rows){
+  if(rows.length < MIN_BARS){
+    throw Error("نحتاج إلى 60 شمعة مغلقة على الأقل. المتوفر: " + rows.length);
+  }
+
+  const closes = rows.map(x => x.c);
+  const last = rows[rows.length-1];
+  const prev = rows[rows.length-2];
+
+  const e20 = ema(closes,20).at(-1);
+  const e50 = ema(closes,50).at(-1);
+  const r = rsi(closes,14);
+
+  const fast = ema(closes,12);
+  const slow = ema(closes,26);
+  const macd = fast.map((v,i) => v-slow[i]);
+  const signalLine = ema(macd,9);
+  const histogram = macd.at(-1)-signalLine.at(-1);
+
+  let score = 0;
+  const reasons = [];
+
+  if(last.c > e20 && e20 > e50){
+    score++;
+    reasons.push("ترتيب المتوسطات يميل للصعود.");
+  }else if(last.c < e20 && e20 < e50){
+    score--;
+    reasons.push("ترتيب المتوسطات يميل للهبوط.");
+  }else{
+    reasons.push("المتوسطات المتحركة غير متوافقة.");
+  }
+
+  if(histogram > 0){
+    score++;
+    reasons.push("MACD فوق خط الإشارة.");
+  }else if(histogram < 0){
+    score--;
+    reasons.push("MACD تحت خط الإشارة.");
+  }else{
+    reasons.push("MACD دون اتجاه واضح.");
+  }
+
+  if(r > 50 && r < 70){
+    score++;
+    reasons.push("RSI في نطاق يميل للصعود.");
+  }else if(r < 50 && r > 30){
+    score--;
+    reasons.push("RSI في نطاق يميل للهبوط.");
+  }else{
+    reasons.push("RSI في منطقة محايدة أو متطرفة.");
+  }
+
+  const bullish = last.c > last.o &&
+    prev.c < prev.o &&
+    last.c >= prev.o &&
+    last.o <= prev.c;
+
+  const bearish = last.c < last.o &&
+    prev.c > prev.o &&
+    last.c <= prev.o &&
+    last.o >= prev.c;
+
+  if(bullish){
+    score++;
+    reasons.push("ظهر نمط ابتلاع شرائي محتمل.");
+  }else if(bearish){
+    score--;
+    reasons.push("ظهر نمط ابتلاع بيعي محتمل.");
+  }else{
+    reasons.push("لا يوجد ابتلاع واضح في آخر شمعتين.");
+  }
+
+  const recent = rows.slice(-20);
+  const support = Math.min(...recent.map(x=>x.l));
+  const resistance = Math.max(...recent.map(x=>x.h));
+  const range = resistance-support;
+
+  const nearSupport = range > 0 &&
+    Math.abs(last.c-support)/last.c < 0.001;
+  const nearResistance = range > 0 &&
+    Math.abs(resistance-last.c)/last.c < 0.001;
+
+  if(nearResistance) reasons.push("السعر قريب من مقاومة محلية؛ الحذر مطلوب.");
+  if(nearSupport) reasons.push("السعر قريب من دعم محلي؛ الحذر مطلوب.");
+
+  let signal = "WAIT — انتظار";
+  let cls = "wait";
+
+  if(score >= 3 && !nearResistance && r < 70){
+    signal = "CALL — ميل صاعد تجريبي";
+    cls = "call";
+  }else if(score <= -3 && !nearSupport && r > 30){
+    signal = "PUT — ميل هابط تجريبي";
+    cls = "put";
+  }else{
+    reasons.push("الشروط ليست كافية لإظهار اتجاه واضح؛ الأفضل الانتظار.");
+  }
+
+  return {
+    signal, cls, reasons, r, e20, e50,
+    macd: macd.at(-1), histogram, support, resistance
+  };
 }
+
+function formatPrice(value, pair){
+  return pair === "USDJPY" ? value.toFixed(3) : value.toFixed(5);
+}
+
+function validateBars(rawBars){
+  if(!Array.isArray(rawBars)) throw Error("صيغة بيانات الشموع غير متوقعة.");
+
+  const rows = rawBars
+    .filter(b => b && b.isOpen !== true)
+    .map(b => ({
+      time: Date.parse(b.openTime),
+      o: Number(b.open),
+      h: Number(b.high),
+      l: Number(b.low),
+      c: Number(b.close)
+    }))
+    .filter(b =>
+      Number.isFinite(b.time) &&
+      [b.o,b.h,b.l,b.c].every(Number.isFinite) &&
+      b.h >= Math.max(b.o,b.c) &&
+      b.l <= Math.min(b.o,b.c) &&
+      b.h >= b.l &&
+      b.l > 0
+    )
+    .sort((a,b)=>a.time-b.time);
+
+  if(rows.length < MIN_BARS){
+    throw Error("الشموع المغلقة غير كافية. المتوفر: " + rows.length);
+  }
+
+  const newest = rows[rows.length-1];
+  const candleCloseTime = newest.time + 5*60*1000;
+  const ageMinutes = (Date.now()-candleCloseTime)/60000;
+
+  if(ageMinutes < -2 || ageMinutes > 15){
+    throw Error("آخر شمعة مغلقة قديمة أو توقيتها غير طبيعي. لن أعرض إشارة.");
+  }
+
+  return rows;
+}
+
+async function fetchJson(url){
+  const response = await fetch(url, {cache:"no-store"});
+  if(!response.ok){
+    throw Error("فشل الاتصال بمصدر البيانات (HTTP " + response.status + ").");
+  }
+  return await response.json();
+}
+
+async function liveAnalysis(){
+  const button = $("liveBtn");
+  button.disabled = true;
+  button.textContent = "جارٍ جلب البيانات...";
+  $("result").style.display = "none";
+
+  const pair = $("pair").value;
+
+  try{
+    const [tick, candleData] = await Promise.all([
+      fetchJson(API + "/" + pair + "?allowStale=false"),
+      fetchJson(API + "/" + pair + "/ohlc?interval=5m&limit=100")
+    ]);
+
+    if(!tick || !Number.isFinite(Number(tick.mid)) || Number(tick.mid) <= 0){
+      throw Error("السعر الحالي غير متوفر أو غير صالح.");
+    }
+
+    if(String(tick.marketState).toLowerCase() !== "open"){
+      throw Error("المصدر يعلن أن السوق مغلق. النتيجة WAIT.");
+    }
+
+    if(tick.stale === true || Number(tick.quoteAgeSeconds) > 300){
+      throw Error("السعر قديم لأكثر من 5 دقائق. النتيجة WAIT.");
+    }
+
+    const quoteTime = Date.parse(tick.timestamp);
+    if(!Number.isFinite(quoteTime) || (Date.now()-quoteTime) > 5*60*1000){
+      throw Error("وقت السعر غير صالح أو قديم. النتيجة WAIT.");
+    }
+
+    const rows = validateBars(candleData.bars);
+    const result = calculate(rows);
+
+    const price = Number(tick.mid);
+    const priceText = formatPrice(price,pair);
+    const timeText = new Date(quoteTime).toLocaleString("ar");
+
+    const values =
+      "السعر المتوسط (MID): " + priceText +
+      "\nوقت السعر: " + timeText +
+      "\nمصدر السعر: " + (tick.source || "غير محدد") +
+      "\nعدد الشموع المغلقة: " + rows.length +
+      "\nRSI 14: " + result.r.toFixed(2) +
+      "\nEMA 20: " + formatPrice(result.e20,pair) +
+      "\nEMA 50: " + formatPrice(result.e50,pair) +
+      "\nMACD: " + result.macd.toFixed(6) +
+      "\nدعم تقريبي: " + formatPrice(result.support,pair) +
+      "\nمقاومة تقريبية: " + formatPrice(result.resistance,pair);
+
+    showResult(pair,result.signal,result.cls,values,result.reasons,
+      "بيانات المصدر");
+
+    setStatus("تم جلب السعر والشموع. تحقق من المصدر قبل الاعتماد على أي تحليل.");
+  }catch(error){
+    showResult(pair,"WAIT — انتظار","wait","لم يتم اعتماد بيانات صالحة لإصدار إشارة.",[
+      error.message,
+      "لم يتم إصدار CALL أو PUT لأن شروط التحقق لم تكتمل."
+    ],"تعذر التحقق من البيانات");
+    setStatus("تعذر إكمال التحليل: " + error.message);
+  }finally{
+    button.disabled = false;
+    button.textContent = "تحديث السعر وتحليل الشموع";
+  }
+}
+
+function manualAnalysis(){
+  const pair = $("pair").value;
+  try{
+    const lines = $("data").value.trim().split(/\n/).filter(Boolean);
+    const rows = lines.map(line=>{
+      const a = line.split(",").map(x=>x.trim());
+      if(a.length < 5) throw Error("كل سطر يجب أن يحتوي الوقت والافتتاح والأعلى والأدنى والإغلاق.");
+
+      const values = a.slice(1,5).map(Number);
+      if(values.some(x=>!Number.isFinite(x))) throw Error("هناك سعر غير رقمي في البيانات.");
+
+      const [o,h,l,c] = values;
+      if(l <= 0 || h < Math.max(o,c) || l > Math.min(o,c) || h < l){
+        throw Error("قيم إحدى الشموع غير صحيحة.");
+      }
+      return {o,h,l,c};
+    });
+
+    const result = calculate(rows);
+    const values =
+      "نوع البيانات: إدخال يدوي، وليست أسعاراً حية." +
+      "\nعدد الشموع: " + rows.length +
+      "\nRSI 14: " + result.r.toFixed(2) +
+      "\nEMA 20: " + formatPrice(result.e20,pair) +
+      "\nEMA 50: " + formatPrice(result.e50,pair) +
+      "\nMACD: " + result.macd.toFixed(6);
+
+    showResult(pair,result.signal,result.cls,values,
+      result.reasons.concat(["تنبيه: هذه نتيجة حسابية على بيانات أدخلتها يدوياً، ولا تمثل سعراً حياً."]),
+      "تحليل يدوي غير حي");
+
+    setStatus("تم تحليل البيانات اليدوية فقط. لم يتم الاتصال بمصدر السعر.");
+  }catch(error){
+    alert(error.message);
+  }
+}
+
+$("liveBtn").addEventListener("click",liveAnalysis);
+$("manualBtn").addEventListener("click",manualAnalysis);
 </script>
 </body>
 </html>
