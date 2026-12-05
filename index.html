@@ -37,7 +37,7 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
 <section class="card chart-card">
  <h3 class="heading">الرسم البياني المباشر — EUR/USD</h3>
  <div class="chart-frame"><div id="tv-chart" class="tradingview-widget-container" aria-label="الرسم البياني"></div></div>
- <p class="muted">الرسم البياني مقدم من TradingView وقد تختلف إتاحة الأسعار أو تأخيرها حسب مزود البيانات والمنطقة. هذا الرسم لا يغذي محرك الإشارات أدناه تلقائياً.</p>
+ <p class="muted">الرسم البياني مقدم من TradingView. بيانات التحليل التلقائي تُجلب بشكل منفصل من مصدر عام عبر خادم Netlify، وقد تكون متأخرة أو غير متاحة. لا تعتبرها أسعار تنفيذ.</p>
 </section>
 <section class="main">
  <div class="card">
@@ -48,6 +48,7 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
   <textarea id="candles" placeholder="ألصق 30 سطراً أو أكثر، كل سطر: open,high,low,close&#10;مثال: 1.0800,1.0810,1.0790,1.0805"></textarea>
   <button class="btn" id="analyze">تحليل البيانات المدخلة</button>
   <button class="btn secondary" id="install" hidden>تثبيت التطبيق على الهاتف</button>
+  <button class="btn secondary" id="notify">تفعيل تنبيهات الإشارات</button>
  </div>
  <div class="card">
   <h3 class="heading">حالة النظام</h3>
@@ -84,6 +85,18 @@ function rsiWilder(values,period=14){
  if(avgLoss===0)return avgGain===0?50:100;
  return 100-100/(1+avgGain/avgLoss);
 }
+let lastAlertSignal='';
+function notifySignal(result){
+ if(result.startsWith('CALL')||result.startsWith('PUT')){
+  if(result!==lastAlertSignal&&('Notification' in window)&&Notification.permission==='granted')new Notification('SMART POCKET AI',{body:result+' — إشارة تجريبية وليست توصية مضمونة.'});
+  lastAlertSignal=result;
+ }else lastAlertSignal='';
+}
+$('notify').addEventListener('click',async()=>{
+ if(!('Notification' in window)){ $('details').textContent='هذا المتصفح لا يدعم إشعارات النظام.';return; }
+ const permission=await Notification.requestPermission();
+ $('details').textContent=permission==='granted'?'تم تفعيل تنبيهات الإشارات على هذا الجهاز.':'لم يتم السماح بالتنبيهات من إعدادات المتصفح.';
+});
 function analyzeBars(bars,source){
  if(!Array.isArray(bars)||bars.length<30)throw Error('لا تتوفر 30 شمعة صالحة على الأقل.');
  const closes=bars.map(b=>b.c),last=bars[bars.length-1],prev=bars[bars.length-2];
@@ -95,7 +108,7 @@ function analyzeBars(bars,source){
  let result='WAIT — لا يوجد توافق كافٍ',tone='var(--gold)';
  if(score===3){result='CALL — توافق صاعد تجريبي';tone='var(--green)';}
  if(score===-3){result='PUT — توافق هابط تجريبي';tone='var(--red)';}
- $('signal').textContent=result;$('signal').style.color=tone;
+ $('signal').textContent=result;$('signal').style.color=tone;notifySignal(result);
  $('analysis-time').textContent=new Date().toLocaleTimeString('ar');
  $('feed-status').textContent=source==='live'?'بيانات سوق تلقائية':'بيانات يدوية';
  $('feed-status').className='tag '+(source==='live'?'ok':'warn');
@@ -147,6 +160,8 @@ async function loadMarketData(){
   if(bars.length<30)throw Error('وصلت بيانات غير كافية من مزود السوق.');
   analyzeBars(bars,'live');
   const last=bars[bars.length-1];
+  const maxAge=interval==='1m'?5*60000:interval==='5m'?18*60000:40*60000;
+  if(Date.now()-last.t>maxAge)throw Error('آخر شمعة قديمة؛ أوقفت الإشارة حتى تصل بيانات أحدث.');
   $('market-time').textContent=new Date(last.t).toLocaleTimeString('ar');
   $('connection').textContent='● بيانات السوق: '+(payload.delayed?'قد تكون متأخرة':'وصلت');
   $('connection').style.borderColor='#176b55';
