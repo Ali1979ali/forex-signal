@@ -1,0 +1,20 @@
+{
+  "name": "SMART POCKET AI",
+  "short_name": "POCKET AI",
+  "description": "مساعد متابعة وتحليل تجريبي لأسواق العملات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#091321",
+  "theme_color": "#091321",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
