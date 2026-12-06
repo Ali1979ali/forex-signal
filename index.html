@@ -156,7 +156,7 @@ async function loadMarketData(){
  try{
   const symbol=apiSymbols[$('pair').value]||'EURUSD=X';
   const interval=apiIntervals[$('timeframe').value]||'1m';
-  const response=await fetch('./.netlify/functions/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store',signal:controller.signal});
+  const response=await fetch('/api/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store',signal:controller.signal});
   const payload=await response.json();
   if(requestId!==marketRequestId)return;
   if(!response.ok||!payload.ok)throw Error(payload.error||'مصدر الأسعار غير متاح حالياً');
