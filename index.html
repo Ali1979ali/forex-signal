@@ -37,7 +37,7 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
 <section class="card chart-card">
  <h3 class="heading" id="chart-title">الرسم البياني المباشر — EUR/USD</h3>
  <div class="chart-frame"><div id="tv-chart" class="tradingview-widget-container" aria-label="الرسم البياني"></div></div>
- <p class="muted">الرسم البياني مقدم من TradingView. بيانات التحليل التلقائي تُجلب بشكل منفصل من مصدر عام عبر خادم Netlify، وقد تكون متأخرة أو غير متاحة. لا تعتبرها أسعار تنفيذ.</p>
+ <p class="muted">الرسم البياني مقدم من TradingView للعرض فقط. التحليل الآلي يستخدم Yahoo Finance وقد تكون بياناته متأخرة أو غير متاحة. لا يوجد اتصال ببيانات OTC أو Pocket Option، ولا تعتبر الأسعار أسعار تنفيذ.</p>
 </section>
 <section class="main">
  <div class="card">
@@ -53,7 +53,8 @@ footer{text-align:center;color:#71849e;font-size:11px;padding:20px 0}
  <div class="card">
   <h3 class="heading">حالة النظام</h3>
   <div class="row"><span>الرسم البياني</span><span class="tag ok">مدمج عبر TradingView</span></div>
-  <div class="row"><span>مصدر بيانات التحليل</span><span class="tag warn" id="feed-status">جارٍ الاتصال</span></div>
+  <div class="row"><span>مصدر بيانات التحليل</span><span class="tag warn" id="feed-status">Yahoo Finance — قد تكون متأخرة</span></div>
+  <div class="row"><span>بيانات OTC / Pocket Option</span><span class="tag warn">غير متاحة — غير متصلة</span></div>
   <div class="row"><span>آخر تحديث للسوق</span><span class="tag" id="market-time">لم يصل بعد</span></div>
   <div class="row"><span>تنفيذ الصفقات</span><span class="tag">معطل للحماية</span></div>
   <div class="row"><span>آخر تحليل</span><span class="tag" id="analysis-time">لم يبدأ</span></div>
@@ -110,8 +111,8 @@ function analyzeBars(bars,source){
  if(score===-3){result='PUT — توافق هابط تجريبي';tone='var(--red)';}
  $('signal').textContent=result;$('signal').style.color=tone;notifySignal(result);
  $('analysis-time').textContent=new Date().toLocaleTimeString('ar');
- $('feed-status').textContent=source==='live'?'بيانات سوق تلقائية':'بيانات يدوية';
- $('feed-status').className='tag '+(source==='live'?'ok':'warn');
+ $('feed-status').textContent=source==='live'?'Yahoo Finance — قد تكون متأخرة':'بيانات يدوية';
+ $('feed-status').className='tag warn';
  const fmt=x=>x.toFixed(5);
  $('details').textContent='عدد الشموع: '+bars.length+' | RSI(14): '+r.toFixed(1)+' | EMA(9): '+fmt(e9)+' | EMA(21): '+fmt(e21)+' | توافق الشروط: '+Math.abs(score)+'/3. '+(score===3?'اتجاه صاعد وفق القواعد التجريبية فقط.':score===-3?'اتجاه هابط وفق القواعد التجريبية فقط.':'الشروط غير مكتملة؛ الانتظار أفضل من فرض إشارة.');
 }
@@ -156,7 +157,7 @@ async function loadMarketData(){
  try{
   const symbol=apiSymbols[$('pair').value]||'EURUSD=X';
   const interval=apiIntervals[$('timeframe').value]||'1m';
-  const response=await fetch('./.netlify/functions/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store',signal:controller.signal});
+  const response=await fetch('/api/market-data?symbol='+encodeURIComponent(symbol)+'&interval='+interval,{cache:'no-store',signal:controller.signal});
   const payload=await response.json();
   if(requestId!==marketRequestId)return;
   if(!response.ok||!payload.ok)throw Error(payload.error||'مصدر الأسعار غير متاح حالياً');
@@ -175,7 +176,7 @@ async function loadMarketData(){
   if(Date.now()-last.t>maxAge)throw Error('آخر شمعة مغلقة قديمة؛ أوقفت الإشارة حتى تصل بيانات أحدث.');
   analyzeBars(bars,'live');
   $('market-time').textContent=new Date(last.t).toLocaleTimeString('ar');
-  $('connection').textContent='● بيانات السوق: '+(payload.delayed?'قد تكون متأخرة':'وصلت');
+  $('connection').textContent='● Yahoo Finance — البيانات قد تكون متأخرة';
   $('connection').style.borderColor='#176b55';
   $('connection').style.color='var(--green)';
  }catch(e){
