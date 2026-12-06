@@ -4,7 +4,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleMarketData } from "./netlify/functions/market-data.mjs";
 
-const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT || 8788);
 const TYPES = {
