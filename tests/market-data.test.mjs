@@ -63,3 +63,11 @@ test("maps upstream HTTP errors to a safe response", async () => {
   assert.equal(response.status, 502);
   assert.match((await response.json()).error, /429/);
 });
+
+
+test("does not expose OTC symbols as ordinary forex data", async () => {
+  let called = false;
+  const response = await handleMarketData(makeRequest("?symbol=EURUSD-OTC&interval=1m"), async () => { called = true; });
+  assert.equal(response.status, 400);
+  assert.equal(called, false);
+});
