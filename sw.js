@@ -1,4 +1,4 @@
-const CACHE='smart-pocket-ai-v7';
+const CACHE='smart-pocket-ai-v8';
 const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon.svg'];
 self.addEventListener('install',event=>{
   self.skipWaiting();
@@ -15,7 +15,7 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   const url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==location.origin)return;
-  if(url.pathname.includes('/.netlify/functions/'))return;
+  if(url.pathname.includes('/.netlify/functions/')||url.pathname.startsWith('/api/'))return;
   if(request.mode==='navigate'){
     event.respondWith(
       fetch(request,{cache:'no-store'})
