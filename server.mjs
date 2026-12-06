@@ -37,6 +37,25 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    if (url.pathname === "/api/capabilities") {
+      return send(res, 200, JSON.stringify({
+        ok: true,
+        app: "SMART POCKET AI",
+        forex: {
+          provider: "Yahoo Finance chart endpoint",
+          delayed: true,
+          symbols: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CHF"],
+          intervals: ["1m", "5m", "15m"]
+        },
+        otc: { available: false, reason: "No verified OTC market-data provider is configured." },
+        pocketOption: { connected: false, officialApi: false },
+        autoTrading: false
+      }), {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+    }
+
     if (url.pathname === "/api/market-data") {
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
